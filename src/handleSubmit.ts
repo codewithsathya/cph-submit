@@ -39,17 +39,19 @@ interface CsesSubmitParams extends BaseSubmitParams {
 }
 
 const injectScript = async (tabId: number) => {
-    if (typeof browser !== 'undefined') {
-        await browser.tabs.executeScript(tabId, {
-            file: '/dist/injectedScript.js',
-        });
-    } else {
+    // Detect the API, not the browser: recent Chromium versions also define
+    // `browser`, but Manifest V3 has no tabs.executeScript.
+    if (chrome.scripting?.executeScript) {
         await chrome.scripting.executeScript({
             target: {
                 tabId,
                 allFrames: true,
             },
             files: ['/dist/injectedScript.js'],
+        });
+    } else {
+        await browser.tabs.executeScript(tabId, {
+            file: '/dist/injectedScript.js',
         });
     }
 };

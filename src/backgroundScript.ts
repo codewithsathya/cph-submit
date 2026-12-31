@@ -5,6 +5,26 @@ import log from './log';
 import { CSES_STATUS_KEY } from './constants';
 import browser from "webextension-polyfill";
 
+const ALARM_NAME = 'checkCPH';
+
+// Chrome stops an idle service worker, so an alarm wakes it up again. Firefox
+// uses a persistent background page and does not request the alarms permission.
+if (chrome.alarms) {
+    const createAlarm = () => {
+        chrome.alarms.create(ALARM_NAME, {
+            periodInMinutes: config.alarmInterval / 60000,
+        });
+    };
+
+    chrome.runtime.onInstalled.addListener(createAlarm);
+    chrome.runtime.onStartup.addListener(createAlarm);
+    chrome.alarms.onAlarm.addListener((alarm) => {
+        if (alarm.name === ALARM_NAME) {
+            startPolling();
+        }
+    });
+}
+
 const fetchCphResponse = async (): Promise<CphSubmitResponse | CphEmptyResponse | CphCsesSubmitResponse | null> => {
     try {
         const localData = await browser.storage.local.get(CSES_STATUS_KEY);
@@ -55,4 +75,11 @@ const mainLoop = async () => {
     }
 };
 
-setInterval(mainLoop, config.loopTimeOut);
+let interval: ReturnType<typeof setInterval> | undefined;
+
+const startPolling = () => {
+    if (interval !== undefined) return;
+    interval = setInterval(mainLoop, config.loopTimeOut);
+};
+
+startPolling();
